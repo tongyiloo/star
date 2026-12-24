@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="claude:search" content="An interactive 3D Christmas gift for 微微. A single star waits over a dark lake with 微微's name beneath it; opened, it becomes a steadily turning world of light: a Christmas tree on a lake ringed by forest, two reindeer spiralling up and dissolving into a beating heart and a message, two people holding hands with a star on a thread, and a ring of photographs. Closing and opening a hand in front of the camera, or a tap, brings the next scene. Hand gesture control, particles.">
+<meta name="claude:search" content="An interactive 3D Christmas gift for 微微. A single star waits over a dark lake with 微微's name beneath it; opened, it becomes a steadily turning world of light: a Christmas tree on a lake ringed by forest, two reindeer spiralling up and dissolving into a beating heart and a message, two people holding hands with a star on a thread, and a ring of photographs. Closing and opening a hand in front of the camera, or a tap, brings the next scene. Hand gesture control, particles, one song.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark;--ink:#b6c6dc;--gold:#ffd9a6;--ui:"Avenir Next",Avenir,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
@@ -559,6 +559,14 @@ function draw() {
   function gem(z) { if (z<=.01) return; const f = use(crystal); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA); feed(crystal,[]); f('beat5',T%600); f('ice',cold); f('size',Math.min(BIG,h*.235*z*(1+.25*g)*(1+.30*eve))); f('show',sm(0,1,Math.min(1,z*2))*(1-.85*g*(1-eve))); gl.drawArrays(gl.POINTS,0,1); gl.blendFunc(gl.ONE,gl.ONE); }
 }
 
+/* ---------- The song ----------
+   It starts with the tap that opens the gift (phones allow no sound before one), rises while the star is alone, and goes round again at its end.
+   It is fetched only once the name is written, so the front page never waits for it. Leaving the page pauses it. */
+const song = new Audio(); song.preload = 'none'; song.loop = true; song.src = 'song.mp3'; let singing = false;
+const sing = () => { if (singing&&song.paused&&!document.hidden) song.play().catch(() => {}); }; // refused, or stopped by the camera's question: the next touch tries again
+const fetchSong = () => { if (!singing&&song.preload==='none') { song.preload = 'auto'; song.load(); } };
+document.addEventListener('visibilitychange',() => document.hidden ? song.pause() : sing()); addEventListener('pagehide',() => song.pause()); addEventListener('pageshow',sing); addEventListener('pointerup',sing); addEventListener('keyup',sing);
+
 /* ---------- Sound. "Silent Night" (Gruber, 1818, public domain): half in the tree, half in the two people, whole with the photographs ---------- */
 let ac, out, pad = [], lp, phr = null, tuneAt = 0;
 const CH = [36,43,48,55,60,67], LOST = [36,42.6,49.3,53.5,61.4,65.7];
@@ -600,7 +608,7 @@ document.addEventListener('visibilitychange',() => { if (ac) document.hidden ? a
 const zh = /^zh/i.test(navigator.language), say = (en,cn) => zh?cn:en;
 // The words fade, the star is alone for two seconds, and only then does it begin.
 const HOLD = 2, settle = s => { if (born<0&&stage!=='still') { stage = 'still'; wait = s; } };
-const enter = hand => { if (stage!=='card') return; wake(); $('card').classList.add('gone'); cv.focus({preventScroll:true}); if (hand) askCamera(); else settle(HOLD+.7); };
+const enter = hand => { if (stage!=='card') return; wake(); singing = true; sing(); $('card').classList.add('gone'); cv.focus({preventScroll:true}); if (hand) askCamera(); else settle(HOLD+.7); };
 $('open').onclick = e => { e.stopPropagation(); enter(true); }; $('card').onclick = () => enter(false);
 const toast = t => { const s = $('say'); s.textContent = t; s.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => s.style.opacity = 0,4200); };
 /* photographs: add, look closer, caption, remove */
@@ -653,7 +661,7 @@ async function askCamera() {
   stage = 'asking'; 
   try { stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false}); }
   catch { settle(HOLD); return; } // touch it is
-  document.getElementById('eye').hidden = false;
+  document.getElementById('eye').hidden = false; sing();
   if (born<0) { stage = 'loading';  }
   try {
     video = document.createElement('video'); video.muted = true; video.playsInline = true; video.srcObject = stream; await video.play();
@@ -750,7 +758,7 @@ const WET = .55; // how long the ink takes to dry from starlight to white
 function lay1(f,t) { const A = nib.at, p = f.img.data; let moved = false; while (f.hi<A.length&&A[f.hi][2]<=t) f.hi++;
   for (let i=f.lo;i<f.hi;i++) { const q = A[i], u = t-q[2], a = cl(u/.05), dry = cl(u/WET), o = q[0]*4; p[o] = 158+97*dry; p[o+1] = 186+69*dry; p[o+2] = 255; p[o+3] = q[1]*a; moved = true; } while (f.lo<f.hi&&t-A[f.lo][2]>WET) f.lo++; if (moved) f.x.putImageData(f.img,0,0); }
 function write(dt) {
-  if (nibDone) { if (calm&&!nibOn) { nibOn = 1; $('card').classList.add('said'); } if (nib&&$('card').classList.contains('said')&&(nibT += dt)>9) { nib.ink.hidden = true; nib = null; } return; }
+  if (nibDone) { if (calm&&!nibOn) { nibOn = 1; $('card').classList.add('said'); fetchSong(); } if (nib&&$('card').classList.contains('said')&&(nibT += dt)>9) { nib.ink.hidden = true; nib = null; } return; }
   if (stage!=='card') { nibDone = true; return; }
   if (!nibOn) { // wait for the letters and the preparations, but not for long
     if (!(T>1.1&&ready&&(T>3.2||deer&&woken>=9&&pages[SAY.length]))) return; nibOn = 1; nibT = -FALL; nib = sheet(); return; }
@@ -761,7 +769,7 @@ function write(dt) {
   else if (nibT<PER) p = spot(0,nibT); else if (nibT<two) { const u = sm(0,1,(nibT-PER)/GAP), a = spot(0,PER), b = spot(1,0); p = [mix(a[0],b[0],u),mix(a[1],b[1],u)-Math.sin(u*Math.PI)*r.height*.10,0]; }
   else if (nibT<end) p = spot(1,nibT-two); else { const v = cl((nibT-end)/1.15), u = sm(0,1,v), a = spot(1,PER); p = [mix(a[0],star[0],u)+Math.sin(u*Math.PI)*r.width*.14,mix(a[1],star[1],u),0]; glow = 1-sm(.72,1,v); if (v>=1) { nibDone = true; nibT = 0; pulse = .55; } }
   pen.style.transform = `translate(${p[0]}px,${p[1]}px) scale(${big*(p[2]?1:.72)*nib.E/nib.z/110*(1+.08*Math.sin(T*23))})`; pen.style.opacity = glow;
-  lay1(s.two[0],nibT); lay1(s.two[1],nibT-two); if (nibT>end-.1) $('card').classList.add('said');
+  lay1(s.two[0],nibT); lay1(s.two[1],nibT-two); if (nibT>end-.1) { $('card').classList.add('said'); fetchSong(); }
   // sparks shaken loose from the tip
   const X = (p[0]+box.left-r.left)*s.z, Y = (p[1]+box.top-r.top)*s.z; if (nibT>-.3&&nibT<end+.3) for (let i=0;i<(p[2]?2:1);i++) if (Math.random()<dt*70) s.dust.push({x:X,y:Y,u:(Math.random()-.5)*s.E*.34,v:(Math.random()-.62)*s.E*.30,t:0,k:.5+Math.random()*.8,r:(.5+Math.random()*1.1)*s.z});
   s.x.clearRect(0,0,s.w,s.hh); s.two.forEach((f,i) => f.hi&&s.x.drawImage(f.c,Math.round(s.left+i*1.04*s.E),0)); s.x.fillStyle = '#dfe6ff';
@@ -799,7 +807,7 @@ let pace = 1/60, owed = 0, lag0 = 0, capped = false;
   if (!hold) { look(n); step(dt); draw(); pointer(dt); write(dt); } requestAnimationFrame(loop); })(prev);
 // For checking a moment from the console: art({scene:1,story:12})
 window.art = o => { hold = true; eve = 0; $('card').hidden = true; stage = 'open'; born = 0; birth = ground = snow = 1; if ((o.scene??0)===1) { readDeer(); if (scene!==1||o.story<story) deer.start(); } scene = o.scene??0; story = o.story??0; yaw = o.yaw??0; off = 0; nudge = o.nudge??0; warm = o.warm??1; grip = o.grip??0; dimF = scene===3?.55:1; dimW = scene===1?.85:1; wild = !!o.wild; arc = 0; tell = o.tell??60; sink = sunk(); age = o.age??40; fin = o.fin??1; cold = scene===1?0:1; pulse = 0; mode = o.mode||'show'; clock = o.clock??9; grip = mode==='gather' ? cl(clock/GATHER) : mode==='bloom' ? 1-cl(clock/BLOOM) : grip; pulse = mode==='bloom' ? Math.max(0,1-clock/1.5) : 0; zoom = reach(); h = h0*zoom; cy = H*(.455+sink); pitch = lens(); wishing(scene===2); T = o.T??20; written = ''; draw(); };
-window.artInfo = () => ({sharp:+sharp.toFixed(2),at:deer&&deer.at.map(v => +v.toFixed(3)),stage,scene,mode,changes,hand:T-hnd.t<.45,fist:hnd.fist,open:+hnd.open.toFixed(2),hx:+hnd.x.toFixed(2),grip:+grip.toFixed(2),yaw:+yaw.toFixed(3),T:+T.toFixed(3),birth:+birth.toFixed(2),story:+story.toFixed(1),age:+age.toFixed(1),parts:[NEED.length/8,DUST.length/8],deer:!!deer,pics:pics.length,N,front:pics.length?ring().filter(q => q.z>.25).map(q => project(Math.sin(q.a)*q.rad,q.y,q.z*q.rad).slice(0,2).map(v => v/d)).pop():null});
+window.artInfo = () => ({song:[!song.paused,+song.currentTime.toFixed(1),song.preload],sharp:+sharp.toFixed(2),at:deer&&deer.at.map(v => +v.toFixed(3)),stage,scene,mode,changes,hand:T-hnd.t<.45,fist:hnd.fist,open:+hnd.open.toFixed(2),hx:+hnd.x.toFixed(2),grip:+grip.toFixed(2),yaw:+yaw.toFixed(3),T:+T.toFixed(3),birth:+birth.toFixed(2),story:+story.toFixed(1),age:+age.toFixed(1),parts:[NEED.length/8,DUST.length/8],deer:!!deer,pics:pics.length,N,front:pics.length?ring().filter(q => q.z>.25).map(q => project(Math.sin(q.a)*q.rad,q.y,q.z*q.rad).slice(0,2).map(v => v/d)).pop():null});
 }
 </script>
 </body>
